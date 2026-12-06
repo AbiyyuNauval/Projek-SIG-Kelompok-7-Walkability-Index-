@@ -1,60 +1,93 @@
 # LangkahKota Pekanbaru: WebGIS Walkability
 
 Proyek Sistem Informasi Geografis Kelompok 6. WebGIS fasilitas pejalan kaki di Kota Pekanbaru yang dibangun
-dengan **OpenLayers + Vite**. Isinya: halaman Home (profil web), peta interaktif dengan filter, visualisasi
-per kategori, dan analisis spasial untuk menentukan **halte yang paling membutuhkan fasilitas penyeberangan**.
+dengan **OpenLayers + Vite**, dengan data di **Supabase (PostgreSQL + PostGIS)**. Isinya: halaman Home, peta
+interaktif dengan filter, dan dashboard yang menjelaskan **kelayakan jalur pedestrian per kecamatan** hasil
+analisis spasial.
 
 ## Menjalankan
 
-```bash
-npm install
-npm start          # dev server → http://localhost:5173
-npm run build      # build produksi ke folder dist/
-npm run serve      # pratinjau hasil build
-```
+1. Salin `.env.example` menjadi `.env`, lalu isi dari Supabase (*Project Settings → API*):
+
+   ```
+   VITE_SUPABASE_URL=https://xxxx.supabase.co
+   VITE_SUPABASE_ANON_KEY=eyJ...
+   ```
+
+   Pakai **anon (public) key** saja. Jangan pernah memasukkan `service_role` key. File `.env` tidak ikut ke Git.
+
+2. Jalankan:
+
+   ```bash
+   npm install
+   npm start          # dev server → http://localhost:5173
+   npm run build      # build produksi ke folder dist/
+   npm run serve      # pratinjau hasil build
+   ```
+
+   Setelah mengubah `.env`, hentikan lalu jalankan ulang `npm start`.
+
+## Database (Supabase)
+
+Jalankan file SQL berikut berurutan di *SQL Editor* Supabase (ekstensi `postgis` harus aktif):
+
+| File | Isi |
+|---|---|
+| `01_skema.sql` | Tabel `titik_fasilitas`, `jalur`, `area`, `foto` + view `v_titik_fasilitas`, `v_jalur`, `v_area` |
+| `02_data.sql` | Data 30 titik, 5 jalur, 5 area |
+| `03_keamanan.sql` | RLS baca-saja untuk pengunjung + bucket Storage `foto` |
+| `04_kelayakan.sql` | View `v_kelayakan_jalur` (kategori Layak / Kurang Layak / Tidak Layak) |
+| `05_analisis_web.sql` | View `v_akses_titik` (Terjangkau / Belum) dan `v_buffer_jalur` (poligon buffer 100 m) |
+| `06_sinkron_foto.sql` | Mengisi tabel `foto` otomatis dari file di bucket `foto` (jalankan ulang setiap selesai unggah) |
+
+Foto diunggah ke bucket **`foto`** dengan nama `KODE.jpg` atau `KODE_nomor.jpg` (mis. `HLT-08.png`, `JLR-PKB_02.jpg`,
+`AREA-03_01.png`), lalu jalankan `06_sinkron_foto.sql` agar tercatat di tabel `foto`. Nomor terkecil menjadi foto
+sampul. Web hanya membaca data; perubahan data dilakukan lewat dashboard Supabase.
+
+> Project Supabase paket gratis otomatis di-*pause* setelah 7 hari tidak aktif. Jika web menampilkan pesan
+> "Tidak dapat terhubung ke Supabase", buka dashboard Supabase dan pilih *Restore project*.
 
 ## Struktur
 
 ```
 index.html            Halaman Home (profil web, data, metode, tim)
 peta.html             Halaman Peta Interaktif
-src/peta.js           Logika peta: layer, style, filter, popup, analisis
-src/analysis.js       Fungsi analisis spasial murni (buffer/spatial query/klasifikasi)
+dashboard.html        Dashboard kelayakan jalur per kecamatan
+src/data.js           Akses data Supabase (REST API) + URL foto Storage
+src/peta.js           Logika peta: layer, style, filter, panel detail, query radius, heatmap
+src/dashboard.js      Kartu aturan, kartu per jalur (peta kecil), tabel aksesibilitas
+src/ui.js             Potongan UI bersama: galeri foto, ikon, tombol aksi, badge, waktu tempuh
+src/analysis.js       Label/warna kategori dan fungsi jarak
 src/icons.js          Ikon SVG per kategori (tanpa file gambar eksternal)
-src/home.js           Statistik ringkas di Home (dihitung dari data)
+src/home.js           Statistik ringkas di Home (dihitung dari database)
 src/style.css         Gaya bersama
-public/data/          GeoJSON hasil survei (titik, jalur, area)
 ```
-
-> Data diletakkan di `public/` agar ikut tersalin ke `dist/` saat `npm run build`.
 
 ## Pemenuhan ketentuan proyek
 
 | Ketentuan | Implementasi |
 |---|---|
-| Basemap OpenLayers/Leaflet | OpenLayers, dengan pilihan basemap OSM / Carto Light / Citra Satelit Esri (list box) |
-| Filter checkbox/list box | Checkbox per layer, checkbox per kategori titik, list box status halte & basemap |
-| Halaman Home | `index.html` berisi profil web; peta ada di halaman terpisah `peta.html` |
-| Visualisasi data | Ikon & warna per kategori, warna + **ukuran** halte mengikuti status, warna per segmen jalur, warna taman vs area pedestrian, legenda dinamis |
-| Minimal 3 layer | Titik fasilitas, Jalur pedestrian, Area pedestrian (+ layer hasil: Buffer, Heatmap, Query) |
-| Analisis spasial | **Buffer** jangkauan halte, **spatial query** penyeberangan terdekat & query radius klik-peta, **density** (heatmap) |
+| Basemap OpenLayers/Leaflet | OpenLayers, pilihan basemap OSM / Carto Light / Citra Satelit Esri (list box) |
+| Filter checkbox/list box | Checkbox layer, kategori titik, dan kelayakan jalur; list box status aksesibilitas & basemap |
+| Halaman Home | `index.html` berisi profil web; peta di `peta.html`, dashboard di `dashboard.html` |
+| Visualisasi data | Ikon per kategori, ikon pudar bila belum terjangkau, warna jalur & buffer = kategori kelayakan, warna area per jenis, legenda dinamis |
+| Minimal 3 layer | Titik fasilitas, Jalur pedestrian, Area/taman (+ layer hasil: Buffer 100 m, Heatmap, Query) |
+| Analisis spasial | **Buffer** 100 m jalur (`ST_Buffer`), **Near** titik → jalur (`ST_Distance`), **kelayakan** jalur, query radius, heatmap |
+| Database | Supabase (PostgreSQL + PostGIS), RLS baca-saja, foto di Supabase Storage |
 
 ## Metode analisis
 
-1. **Buffer**: lingkaran geodesik radius *r* (default 400 m ≈ 5 menit jalan kaki) di sekitar tiap halte.
-2. **Spatial query**: untuk tiap halte dicari zebra cross / jembatan penyeberangan terdekat (jarak haversine).
-   - `d ≤ jarak ideal` (default 200 m) → **Terlayani**
-   - `jarak ideal < d ≤ r` → **Kurang terlayani**
-   - `d > r` → **Tidak terlayani**
+Analisis yang sama dikerjakan di ArcGIS (untuk laporan) dan di PostGIS (untuk web):
 
-   Hasilnya diurutkan menjadi tabel prioritas. Ada juga mode *query radius*: klik di mana saja untuk
-   melihat semua fasilitas dalam radius *r*.
-3. **Density**: heatmap sebaran titik fasilitas yang sedang difilter.
+1. **Persebaran**: Average Nearest Neighbor (laporan) dan heatmap kepadatan titik (web).
+2. **Kedekatan**: buffer 100 m di sekitar setiap jalur, lalu jarak tiap titik ke jalur terdekat.
+3. **Aksesibilitas**: titik **Terjangkau** bila jaraknya ke jalur ≤ 100 m. Kelayakan tiap jalur:
+   - **Layak**: ada halte ≤ 20 m dari jalur, atau ada halte dan fasilitas penyeberangan (zebra cross/JPO) ≤ 100 m
+   - **Kurang Layak**: hanya halte 20–100 m tanpa penyeberangan, atau hanya penyeberangan tanpa halte
+   - **Tidak Layak**: tidak ada halte maupun penyeberangan dalam 100 m
 
 ## Catatan data
 
-- Titik tidak memiliki kolom kategori, sehingga kategori diturunkan dari awalan nama (`Halte…`, `Zebra Cross…`,
-  `Jembatan…`/`Penyebrangan…`, `Trotoar…`). Titik baru harus mengikuti pola penamaan ini.
-- Analisis hanya memakai fasilitas yang tercatat dalam survei. Penyeberangan yang ada di lapangan tetapi
-  belum disurvei tidak ikut terhitung.
-- Koordinat 4D `[x, y, z, null]` dari ekspor KML diratakan ke 2D saat dimuat; file data tidak diubah.
+- Jarak diukur garis lurus dari titik ke jalur, bukan rute jalan kaki sebenarnya.
+- Hanya fasilitas yang direkam saat survei yang dihitung. JPO yang dilintasi jalur Payung Sekaki belum direkam.
+- Folder `public/data/` (GeoJSON lama) tidak lagi dipakai; seluruh data diambil dari Supabase.

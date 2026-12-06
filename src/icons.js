@@ -11,7 +11,7 @@ const GLYPH = {
     '<circle cx="12" cy="18.5" r="1.4" fill="COLOR"/><circle cx="20" cy="18.5" r="1.4" fill="COLOR"/>' +
     '<rect x="10" y="22" width="3" height="2.5" rx=".6" fill="#fff"/><rect x="19" y="22" width="3" height="2.5" rx=".6" fill="#fff"/>',
   // Garis zebra
-  zebra:
+  zebra_cross:
     '<rect x="8" y="8" width="3" height="16" rx="1" fill="#fff"/>' +
     '<rect x="14.5" y="8" width="3" height="16" rx="1" fill="#fff"/>' +
     '<rect x="21" y="8" width="3" height="16" rx="1" fill="#fff"/>',

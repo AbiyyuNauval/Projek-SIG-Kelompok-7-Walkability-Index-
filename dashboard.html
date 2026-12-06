@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <meta name="description" content="Dashboard kelayakan jalur pedestrian per kecamatan di Kota Pekanbaru berdasarkan analisis spasial buffer 100 m." />
+    <title>Dashboard Kelayakan · LangkahKota Pekanbaru</title>
+  </head>
+
+  <body class="home dash">
+    <header class="topbar">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>LangkahKota <small>Pekanbaru</small></span>
+      </a>
+      <nav class="topnav">
+        <a href="./index.html">Home</a>
+        <a href="./peta.html">Peta Interaktif</a>
+        <a href="./dashboard.html" class="active">Dashboard</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="dash-hero">
+        <div class="wrap">
+          <span class="eyebrow">Dashboard Analisis Spasial</span>
+          <h1>Kelayakan jalur pedestrian per kecamatan</h1>
+          <p class="lead">
+            Setiap jalur pedestrian mewakili satu kecamatan. Kelayakannya ditentukan murni dari analisis spasial: buffer
+            100 m di sekitar jalur dan jarak halte serta fasilitas penyeberangan ke jalur (Near).
+          </p>
+          <div class="stat-strip" id="dash-stat">
+            <div><b data-stat="Layak">–</b><span>Jalur layak</span></div>
+            <div><b data-stat="Kurang Layak">–</b><span>Jalur kurang layak</span></div>
+            <div><b data-stat="Tidak Layak">–</b><span>Jalur tidak layak</span></div>
+            <div><b data-stat="halte">–</b><span>Halte terjangkau jalur (≤ 100 m)</span></div>
+          </div>
+          <div id="dash-status" class="dash-status">Memuat data dari Supabase…</div>
+        </div>
+      </section>
+
+      <!-- ATURAN -->
+      <section class="section" id="aturan">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="eyebrow">Aturan Kategori</span>
+            <h2>Kapan sebuah jalur disebut layak?</h2>
+            <p>
+              Pejalan kaki yang menuju halte idealnya tidak perlu menyeberang jalan. Kalau halte berada di seberang jalan,
+              jalur baru memadai bila ada fasilitas penyeberangan di dekatnya.
+            </p>
+          </div>
+          <div class="grid-3" id="aturan-kartu"></div>
+          <p class="dash-catatan">
+            Batas <b>20 m</b> dipilih dari data survei: halte di sisi jalur yang sama berjarak 2–10 m dari jalur, sedangkan
+            halte di seberang jalan (contohnya Halte RS Syafira, ±27 m) sudah berada di luar batas itu.
+          </p>
+        </div>
+      </section>
+
+      <!-- PER JALUR -->
+      <section class="section" id="jalur">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="eyebrow">Hasil per Jalur</span>
+            <h2>Lima jalur, lima kecamatan</h2>
+            <p>Peta kecil menampilkan jalur, buffer 100 m, serta halte dan fasilitas yang berada di dalamnya.</p>
+          </div>
+          <div id="kartu-jalur" class="kartu-jalur"></div>
+        </div>
+      </section>
+
+      <!-- AKSESIBILITAS -->
+      <section class="section" id="akses">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="eyebrow">Aksesibilitas Titik</span>
+            <h2>Halte &amp; fasilitas yang terjangkau jalur</h2>
+            <p>Titik disebut <b>terjangkau</b> bila jaraknya ke jalur pedestrian terdekat tidak lebih dari 100 m.</p>
+          </div>
+          <div class="grid-2 akses-atas">
+            <div id="akses-ringkas" class="akses-ringkas"></div>
+            <label class="akses-filter">
+              <span>Tampilkan</span>
+              <select id="akses-filter" class="select">
+                <option value="semua">Semua titik</option>
+                <option value="Terjangkau">Terjangkau</option>
+                <option value="Belum Terjangkau">Belum terjangkau</option>
+              </select>
+            </label>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table" id="tabel-akses">
+              <thead><tr><th>Titik</th><th>Kategori</th><th>Jalur terdekat</th><th class="num">Jarak</th><th>Status</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- CATATAN -->
+      <section class="section" id="catatan">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="eyebrow">Keterbatasan</span>
+            <h2>Cara membaca hasil ini</h2>
+          </div>
+          <ul class="dash-list">
+            <li>Jarak diukur garis lurus dari titik ke jalur, bukan rute jalan kaki sebenarnya melalui trotoar.</li>
+            <li>Hanya fasilitas yang direkam saat survei yang dihitung. JPO yang dilintasi jalur Payung Sekaki belum direkam sebagai titik, sehingga jalur ini belum terhubung ke fasilitas apa pun.</li>
+            <li>Halte Depan Kantor Pos berjarak ±99,9 m dari jalurnya, tepat di bawah batas 100 m; sedikit pergeseran data dapat mengubah kategori jalur Marpoyan Damai.</li>
+            <li>Batas 20 m mengasumsikan halte di sisi jalur yang sama; di jalan yang sempit, halte di seberang jalan bisa berjarak kurang dari 20 m.</li>
+            <li>Titik yang belum terjangkau sebagian besar berada di luar koridor lima jalur sampel, sehingga persentase keterjangkauan menggambarkan cakupan survei, bukan kondisi seluruh kota.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap">
+        <span>© 2026 LangkahKota · Proyek Sistem Informasi Geografis</span>
+        <span>Data: survei lapangan Kelompok 6 · PostGIS (Supabase) · OpenLayers</span>
+      </div>
+    </footer>
+
+    <script type="module" src="./src/dashboard.js"></script>
+  </body>
+</html>

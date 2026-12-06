@@ -23,6 +23,7 @@
       <nav class="topnav">
         <a href="./index.html" class="active">Home</a>
         <a href="./peta.html">Peta Interaktif</a>
+        <a href="./dashboard.html">Dashboard</a>
       </nav>
     </header>
 
@@ -36,12 +37,13 @@
               <h1>Seberapa ramah kota ini untuk <em>pejalan kaki</em>?</h1>
               <p class="lead">
                 LangkahKota memetakan fasilitas pejalan kaki di Kota Pekanbaru (halte, zebra cross, jembatan
-                penyeberangan, jalur trotoar, dan area pedestrian) dari hasil survei lapangan. Lewat analisis spasial,
-                web ini menunjukkan halte mana yang belum didukung fasilitas penyeberangan yang aman.
+                penyeberangan, jalur pedestrian, dan taman/RTH) dari hasil survei lapangan. Lewat analisis spasial,
+                web ini menilai apakah jalur pedestrian di setiap kecamatan <b>layak</b> untuk menjangkau halte dan
+                fasilitas penyeberangan.
               </p>
               <div class="cta">
                 <a class="btn" href="./peta.html">Buka Peta Interaktif →</a>
-                <a class="btn btn-ghost" href="#tentang">Tentang proyek</a>
+                <a class="btn btn-ghost" href="./dashboard.html">Lihat Dashboard</a>
               </div>
             </div>
             <div class="hero-art" aria-hidden="true">
@@ -50,10 +52,10 @@
               <div class="ring" style="left: 6%; top: 8%; width: 58%; height: 58%; border-color: rgba(22, 163, 74, 0.9)"></div>
               <div class="ring" style="left: 44%; top: 46%; width: 52%; height: 52%; border-color: rgba(220, 38, 38, 0.9)"></div>
               <div class="pin" data-ikon="halte" data-warna="#16A34A" style="left: 30%; top: 32%"></div>
-              <div class="pin" data-ikon="zebra" data-warna="#1D4ED8" style="left: 46%; top: 44%"></div>
+              <div class="pin" data-ikon="zebra_cross" data-warna="#1D4ED8" style="left: 46%; top: 44%"></div>
               <div class="pin" data-ikon="halte" data-warna="#DC2626" style="left: 66%; top: 68%"></div>
-              <div class="tag" style="left: 6%; top: 6%">Terlayani · 120 m</div>
-              <div class="tag" style="left: 44%; top: 88%">Tidak terlayani · 1,2 km</div>
+              <div class="tag" style="left: 6%; top: 6%">Layak · halte 2 m dari jalur</div>
+              <div class="tag" style="left: 44%; top: 88%">Belum terjangkau · 1,2 km</div>
             </div>
           </div>
 
@@ -87,12 +89,12 @@
             <div class="box">
               <span class="num">02</span>
               <h3>Analisis jangkauan</h3>
-              <p>Mengukur jangkauan jalan kaki di sekitar halte dan jarak ke fasilitas penyeberangan terdekat dengan analisis buffer dan spatial query.</p>
+              <p>Membuat buffer 100 m di sekitar setiap jalur pedestrian dan mengukur jarak halte serta fasilitas penyeberangan ke jalur terdekat.</p>
             </div>
             <div class="box">
               <span class="num">03</span>
-              <h3>Dukungan keputusan</h3>
-              <p>Menyusun daftar prioritas halte yang paling membutuhkan penambahan fasilitas penyeberangan, sebagai bahan rekomendasi bagi pemangku kebijakan.</p>
+              <h3>Kelayakan jalur</h3>
+              <p>Mengategorikan jalur pedestrian tiap kecamatan menjadi Layak, Kurang Layak, atau Tidak Layak sebagai bahan rekomendasi bagi pemangku kebijakan.</p>
             </div>
           </div>
         </div>
@@ -104,7 +106,7 @@
           <div class="section-head">
             <span class="eyebrow">Data Spasial</span>
             <h2>Tiga layer hasil survei lapangan</h2>
-            <p>Data dikumpulkan dengan GPS pada 30 September sampai 7 Oktober 2026, kemudian diolah ke format GeoJSON (WGS 84 / EPSG:4326).</p>
+            <p>Titik dan area direkam dengan GPS pada 30 September–7 Oktober 2026, jalur pedestrian pada 2 Desember 2026. Data disimpan di database <b>Supabase (PostgreSQL + PostGIS)</b> dalam WGS 84 / EPSG:4326, lengkap dengan deskripsi, alamat, dan foto.</p>
           </div>
           <table class="data-table">
             <thead>
@@ -117,19 +119,19 @@
                 <td>
                   <span class="chip">Halte</span><span class="chip">Zebra Cross</span><span class="chip">Jembatan / Penyeberangan</span><span class="chip">Trotoar</span>
                 </td>
-                <td>Ikon berbeda per kategori; warna &amp; ukuran halte mengikuti status pelayanan</td>
+                <td>Ikon berbeda per kategori; ikon kecil &amp; pudar bila belum terjangkau jalur (&gt; 100 m)</td>
               </tr>
               <tr>
                 <td>Jalur pedestrian</td>
                 <td>LineString</td>
-                <td>Segmen trotoar di koridor Jl. Jenderal Sudirman (hasil tracking GPS)</td>
-                <td>Warna berbeda per segmen; popup panjang jalur</td>
+                <td>Lima jalur hasil perekaman track GPS, masing-masing mewakili satu kecamatan</td>
+                <td>Warna mengikuti kategori kelayakan; popup rute, panjang, waktu tempuh, dan foto</td>
               </tr>
               <tr>
                 <td>Area pedestrian &amp; taman</td>
                 <td>Polygon</td>
-                <td>Area pejalan kaki dan taman kota/RTH</td>
-                <td>Warna isi berbeda untuk taman vs area pedestrian; popup luas</td>
+                <td>Taman dan ruang terbuka hijau publik</td>
+                <td>Warna isi menurut jenis area; popup luas, akses publik, dan jam akses</td>
               </tr>
             </tbody>
           </table>
@@ -142,31 +144,31 @@
           <div class="section-head">
             <span class="eyebrow">Analisis Spasial</span>
             <h2>Bagaimana keputusan diambil</h2>
-            <p>Studi kasus: <b>halte mana yang paling membutuhkan fasilitas penyeberangan baru?</b> Tiga analisis dijalankan langsung di browser dan parameternya dapat diubah.</p>
+            <p>Studi kasus: <b>apakah jalur pedestrian di tiap kecamatan layak untuk menjangkau halte dan fasilitas penyeberangan?</b> Analisis dikerjakan di ArcGIS untuk laporan dan dihitung ulang dengan PostGIS di database web, dengan aturan yang sama.</p>
           </div>
           <div class="grid-3">
             <div class="box method">
+              <div class="method-ico">▦</div>
+              <div>
+                <h3>A · Persebaran</h3>
+                <p>Pola sebaran halte dan fasilitas pedestrian (Average Nearest Neighbor) serta heatmap kepadatan titik.</p>
+                <div class="formula">ANN · heatmap(titik)</div>
+              </div>
+            </div>
+            <div class="box method">
               <div class="method-ico">◎</div>
               <div>
-                <h3>Buffer analysis</h3>
-                <p>Lingkaran jangkauan jalan kaki di sekeliling setiap halte. Bawaannya 400 m, kira-kira 5 menit berjalan kaki.</p>
-                <div class="formula">buffer(halte, r = 400 m)</div>
+                <h3>B · Kedekatan</h3>
+                <p>Buffer 100 m di sekitar setiap jalur pedestrian, lalu Near untuk mengukur jarak tiap halte dan fasilitas ke jalur terdekat.</p>
+                <div class="formula">buffer(jalur, 100 m)<br />near(titik → jalur)</div>
               </div>
             </div>
             <div class="box method">
               <div class="method-ico">⌖</div>
               <div>
-                <h3>Spatial query</h3>
-                <p>Mencari zebra cross / jembatan terdekat dari tiap halte (jarak haversine), lalu mengklasifikasikan halte menjadi <b>terlayani</b>, <b>kurang</b>, atau <b>tidak terlayani</b>.</p>
-                <div class="formula">d ≤ ideal → terlayani<br />d ≤ r → kurang<br />d &gt; r → tidak terlayani</div>
-              </div>
-            </div>
-            <div class="box method">
-              <div class="method-ico">▦</div>
-              <div>
-                <h3>Density analysis</h3>
-                <p>Heatmap kepadatan titik fasilitas untuk melihat koridor yang sudah padat fasilitas dan yang masih kosong.</p>
-                <div class="formula">heatmap(titik, radius px)</div>
+                <h3>D · Aksesibilitas</h3>
+                <p>Titik <b>terjangkau</b> bila ≤ 100 m dari jalur. Jalur <b>layak</b> bila ada halte ≤ 20 m, atau ada halte dan penyeberangan ≤ 100 m.</p>
+                <div class="formula">halte ≤ 20 m ∨ (halte ∧ penyeberangan ≤ 100 m) → Layak<br />salah satu saja → Kurang Layak<br />tidak ada → Tidak Layak</div>
               </div>
             </div>
           </div>
@@ -184,11 +186,11 @@
             </div>
             <ul class="feature-list">
               <li>Filter layer dan kategori titik dengan checkbox</li>
-              <li>Filter status halte dengan list box</li>
-              <li>Atur radius buffer &amp; jarak ideal secara langsung</li>
+              <li>Filter status aksesibilitas &amp; kelayakan jalur</li>
+              <li>Buffer 100 m jalur: klik untuk melihat fasilitas di dalamnya</li>
               <li>Query radius: klik lokasi mana pun di peta</li>
-              <li>Tabel prioritas halte, klik untuk zoom</li>
-              <li>Popup detail: jarak, luas, panjang, elevasi</li>
+              <li>Tabel kelayakan &amp; aksesibilitas, klik untuk zoom</li>
+              <li>Popup lengkap: foto, deskripsi, alamat, rute, waktu tempuh</li>
               <li>Heatmap kepadatan fasilitas</li>
               <li>Legenda dinamis &amp; tiga pilihan basemap</li>
             </ul>
@@ -218,7 +220,7 @@
           <div class="cta-band">
             <div>
               <h2>Lihat hasil analisisnya di peta</h2>
-              <p>Ubah radius buffer, saring kategori, dan temukan halte prioritas.</p>
+              <p>Telusuri jalur per kecamatan, buka buffer 100 m, dan lihat foto setiap fasilitas.</p>
             </div>
             <a class="btn" href="./peta.html">Buka Peta Interaktif →</a>
           </div>
@@ -229,7 +231,7 @@
     <footer class="footer">
       <div class="wrap">
         <span>© 2026 LangkahKota · Proyek Sistem Informasi Geografis</span>
-        <span>Peta dasar © OpenStreetMap contributors · Dibangun dengan OpenLayers</span>
+        <span>Peta dasar © OpenStreetMap contributors · OpenLayers · Supabase</span>
       </div>
     </footer>
 

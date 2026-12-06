@@ -22,6 +22,7 @@
       <nav class="topnav">
         <a href="./index.html">Home</a>
         <a href="./peta.html" class="active">Peta Interaktif</a>
+        <a href="./dashboard.html">Dashboard</a>
       </nav>
       <button id="btn-panel" class="btn-icon only-mobile" aria-label="Tampilkan panel">☰</button>
     </header>
@@ -49,10 +50,10 @@
             <h3>Layer data survei</h3>
             <label class="check"><input type="checkbox" id="lyr-titik" checked /> <span>Titik fasilitas pedestrian</span> <em id="n-titik">0</em></label>
             <label class="check"><input type="checkbox" id="lyr-jalur" checked /> <span>Jalur pedestrian</span> <em id="n-jalur">0</em></label>
-            <label class="check"><input type="checkbox" id="lyr-area" checked /> <span>Area pedestrian &amp; taman</span> <em id="n-area">0</em></label>
+            <label class="check"><input type="checkbox" id="lyr-area" checked /> <span>Area / taman</span> <em id="n-area">0</em></label>
             <h3 class="mt">Layer hasil analisis</h3>
-            <label class="check"><input type="checkbox" id="lyr-buffer" checked /> <span>Buffer jangkauan halte</span></label>
-            <label class="check"><input type="checkbox" id="lyr-heat" /> <span>Heatmap kepadatan fasilitas</span></label>
+            <label class="check"><input type="checkbox" id="lyr-buffer" checked /> <span>Buffer 100 m jalur pedestrian</span></label>
+            <label class="check"><input type="checkbox" id="lyr-heat" /> <span>Heatmap persebaran fasilitas</span></label>
           </section>
 
           <section class="card">
@@ -65,53 +66,61 @@
           </section>
 
           <section class="card">
-            <h3>Filter status halte</h3>
-            <select id="status-filter" class="select">
-              <option value="semua">Semua status</option>
-              <option value="tidak">Tidak terlayani</option>
-              <option value="kurang">Kurang terlayani</option>
-              <option value="terlayani">Terlayani</option>
+            <h3>Filter status aksesibilitas</h3>
+            <select id="akses-filter" class="select">
+              <option value="semua">Semua titik</option>
+              <option value="Terjangkau">Terjangkau (≤ 100 m dari jalur)</option>
+              <option value="Belum Terjangkau">Belum terjangkau (&gt; 100 m)</option>
             </select>
-            <p class="hint">Status dihitung di tab <b>Analisis</b>.</p>
+          </section>
+
+          <section class="card">
+            <h3>Filter kelayakan jalur</h3>
+            <div id="filter-kelayakan"></div>
           </section>
         </div>
 
         <!-- TAB 2: ANALISIS -->
         <div class="tab-body" id="tab-analisis">
           <section class="card">
-            <h3>1 · Buffer jangkauan halte</h3>
-            <p class="hint">Lingkaran jangkauan berjalan kaki di sekitar tiap halte. 400 m ≈ 5 menit jalan kaki.</p>
-            <div class="slider">
-              <input type="range" id="radius" min="100" max="1000" step="50" value="400" />
-              <output id="radius-val">400 m</output>
-            </div>
-          </section>
-
-          <section class="card">
-            <h3>2 · Spatial query penyeberangan</h3>
+            <h3>1 · Buffer 100 m jalur pedestrian</h3>
             <p class="hint">
-              Untuk tiap halte dicari zebra cross / jembatan penyeberangan terdekat, lalu diklasifikasikan:
+              Area jangkauan 100 m di kiri-kanan setiap jalur (dihitung PostGIS <code>ST_Buffer</code>). Klik area buffer di peta
+              untuk melihat halte dan fasilitas pedestrian di dalamnya.
             </p>
-            <ul class="rules">
-              <li><i class="dot" style="--c: var(--ok)"></i><span><b>Terlayani</b>: jarak ≤ jarak ideal</span></li>
-              <li><i class="dot" style="--c: var(--warn)"></i><span><b>Kurang</b>: di atas ideal, masih dalam buffer</span></li>
-              <li><i class="dot" style="--c: var(--bad)"></i><span><b>Tidak terlayani</b>: tidak ada dalam buffer</span></li>
-            </ul>
-            <label class="lbl" for="ideal">Jarak ideal ke penyeberangan</label>
-            <div class="slider">
-              <input type="range" id="ideal" min="50" max="400" step="25" value="200" />
-              <output id="ideal-val">200 m</output>
-            </div>
           </section>
 
           <section class="card">
-            <h3>3 · Query radius di peta</h3>
-            <p class="hint">Aktifkan, lalu klik lokasi mana pun di peta untuk melihat fasilitas dalam radius buffer.</p>
+            <h3>2 · Status aksesibilitas titik</h3>
+            <p class="hint">Jarak tiap halte/fasilitas ke jalur terdekat (Near):</p>
+            <ul class="rules">
+              <li><i class="dot" style="--c: #16a34a"></i><span><b>Terjangkau</b>: jarak ≤ 100 m</span></li>
+              <li><i class="dot" style="--c: #94a3b8"></i><span><b>Belum terjangkau</b>: jarak &gt; 100 m (ikon pudar)</span></li>
+            </ul>
+          </section>
+
+          <section class="card">
+            <h3>3 · Kelayakan jalur</h3>
+            <ul class="rules">
+              <li><i class="dot" style="--c: #16a34a"></i><span><b>Layak</b>: ada halte ≤ 20 m dari jalur, atau halte <i>dan</i> penyeberangan ≤ 100 m</span></li>
+              <li><i class="dot" style="--c: #f59e0b"></i><span><b>Kurang layak</b>: hanya halte 20–100 m tanpa penyeberangan, atau hanya penyeberangan</span></li>
+              <li><i class="dot" style="--c: #dc2626"></i><span><b>Tidak layak</b>: tidak ada halte maupun penyeberangan ≤ 100 m</span></li>
+            </ul>
+            <a class="btn-link" href="./dashboard.html">Penjelasan lengkap di Dashboard →</a>
+          </section>
+
+          <section class="card">
+            <h3>4 · Query radius di peta</h3>
+            <p class="hint">Aktifkan, lalu klik lokasi mana pun di peta untuk melihat fasilitas dalam radius berikut.</p>
+            <div class="slider">
+              <input type="range" id="radius" min="50" max="1000" step="50" value="200" />
+              <output id="radius-val">200 m</output>
+            </div>
             <button class="btn" id="btn-query">Aktifkan query radius</button>
           </section>
 
           <section class="card">
-            <h3>4 · Density (heatmap)</h3>
+            <h3>5 · Persebaran (heatmap)</h3>
             <p class="hint">Kepadatan sebaran titik fasilitas yang sedang difilter.</p>
             <label class="check"><input type="checkbox" id="lyr-heat-2" /> <span>Tampilkan heatmap</span></label>
             <label class="lbl" for="heat-radius">Radius heatmap</label>
@@ -125,22 +134,28 @@
         <!-- TAB 3: HASIL -->
         <div class="tab-body" id="tab-hasil">
           <section class="card">
-            <h3>Ringkasan pelayanan halte</h3>
-            <div id="ringkasan" class="stats"></div>
-            <p class="hint" id="ringkasan-teks"></p>
-          </section>
-          <section class="card">
-            <h3>Prioritas penambahan penyeberangan</h3>
-            <p class="hint">Diurutkan dari status terburuk lalu jarak terjauh. Klik baris untuk menuju lokasi.</p>
+            <h3>Kelayakan jalur pedestrian</h3>
+            <div id="ringkasan-kelayakan" class="stats"></div>
             <div class="table-wrap">
               <table class="tbl">
-                <thead><tr><th>#</th><th>Halte</th><th>Terdekat</th><th>Status</th></tr></thead>
-                <tbody id="tabel-prioritas"></tbody>
+                <thead><tr><th>Jalur / kecamatan</th><th>Kategori</th></tr></thead>
+                <tbody id="tabel-kelayakan"></tbody>
+              </table>
+            </div>
+          </section>
+          <section class="card">
+            <h3>Aksesibilitas halte &amp; fasilitas</h3>
+            <div id="ringkasan-akses" class="stats stats-2"></div>
+            <p class="hint">Diurutkan dari yang paling dekat ke jalur. Klik baris untuk menuju lokasi.</p>
+            <div class="table-wrap">
+              <table class="tbl">
+                <thead><tr><th>Titik</th><th>Jalur terdekat</th><th class="num">Jarak</th></tr></thead>
+                <tbody id="tabel-akses"></tbody>
               </table>
             </div>
             <p class="note">
-              Catatan: analisis hanya memakai fasilitas yang tercatat dalam survei. Penyeberangan yang ada di lapangan
-              tetapi belum disurvei tidak ikut terhitung.
+              Jarak diukur garis lurus ke jalur yang disurvei, bukan rute jalan kaki sebenarnya. Fasilitas yang ada di
+              lapangan tetapi belum direkam (mis. JPO di jalur Payung Sekaki) tidak ikut terhitung.
             </p>
           </section>
         </div>
@@ -157,12 +172,16 @@
 
         <div class="legend" id="legenda"></div>
 
-        <div id="popup" class="ol-popup">
-          <button id="popup-closer" class="ol-popup-closer" aria-label="Tutup">✕</button>
-          <div id="popup-content"></div>
-        </div>
+        <!-- Panel detail (gaya Google Maps): muncul di kanan saat objek diklik -->
+        <aside id="detail" class="detail" aria-hidden="true" aria-label="Detail objek">
+          <div class="d-bar">
+            <button id="detail-kembali" class="d-ikon" aria-label="Kembali" hidden></button>
+            <button id="detail-tutup" class="d-ikon" aria-label="Tutup">✕</button>
+          </div>
+          <div id="detail-isi" class="detail-isi"></div>
+        </aside>
 
-        <div id="loading" class="loading">Memuat data survei…</div>
+        <div id="loading" class="loading">Memuat data dari Supabase…</div>
       </main>
     </div>
 
