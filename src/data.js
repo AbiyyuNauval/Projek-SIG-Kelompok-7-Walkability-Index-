@@ -46,7 +46,7 @@ async function ambil(view, query = 'select=*') {
     if (res.status === 404 && /invalid path/i.test(detail)) {
       saran = ' Periksa VITE_SUPABASE_URL di file .env: isinya harus https://xxxx.supabase.co saja.';
     } else if (res.status === 404) {
-      saran = ' Pastikan semua file SQL (01–05) sudah dijalankan di SQL Editor Supabase.';
+      saran = ' Pastikan semua file SQL (01–07) sudah dijalankan di SQL Editor Supabase.';
     } else if (res.status === 401) {
       saran = ' Periksa kembali VITE_SUPABASE_ANON_KEY di file .env.';
     }
@@ -56,7 +56,9 @@ async function ambil(view, query = 'select=*') {
 }
 
 /** Muat semua data yang dibutuhkan halaman. Pilih sebagian lewat parameter `yang`. */
-export async function muatData(yang = ['titik', 'jalur', 'area', 'kelayakan', 'akses', 'buffer', 'foto']) {
+export async function muatData(
+  yang = ['titik', 'jalur', 'area', 'kelayakan', 'akses', 'buffer', 'dalamBuffer', 'foto'],
+) {
   const sumber = {
     titik: () => ambil('v_titik_fasilitas', 'select=*&order=kode'),
     jalur: () => ambil('v_jalur', 'select=*&order=kode'),
@@ -64,6 +66,7 @@ export async function muatData(yang = ['titik', 'jalur', 'area', 'kelayakan', 'a
     kelayakan: () => ambil('v_kelayakan_jalur', 'select=*&order=kode'),
     akses: () => ambil('v_akses_titik', 'select=*&order=kode'),
     buffer: () => ambil('v_buffer_jalur', 'select=*&order=kode'),
+    dalamBuffer: () => ambil('v_titik_dalam_buffer', 'select=*&order=jalur,posisi_m'),
     foto: () => ambil('foto', 'select=*&order=kode_objek,urutan'),
   };
   const hasil = await Promise.all(yang.map((k) => sumber[k]()));

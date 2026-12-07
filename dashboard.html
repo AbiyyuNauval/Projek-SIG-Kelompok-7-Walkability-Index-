@@ -65,13 +65,28 @@
         </div>
       </section>
 
+      <!-- GRAFIK -->
+      <section class="section" id="grafik">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="eyebrow">Grafik Hasil Analisis</span>
+            <h2>Apa yang ada di dalam buffer, dan seberapa jauh</h2>
+            <p>Arahkan kursor ke batang atau titik untuk melihat rinciannya.</p>
+          </div>
+          <div class="grafik-grid">
+            <div class="box"><h3>Titik di dalam buffer 100 m per jalur</h3><div id="grafik-fasilitas"></div></div>
+            <div class="box"><h3>Jarak setiap titik ke jalur terdekat (Near)</h3><div id="grafik-near"></div></div>
+          </div>
+        </div>
+      </section>
+
       <!-- PER JALUR -->
       <section class="section" id="jalur">
         <div class="wrap">
           <div class="section-head">
             <span class="eyebrow">Hasil per Jalur</span>
-            <h2>Lima jalur, lima kecamatan</h2>
-            <p>Peta kecil menampilkan jalur, buffer 100 m, serta halte dan fasilitas yang berada di dalamnya.</p>
+            <h2>Profil lima jalur pedestrian</h2>
+            <p>Setiap kartu menampilkan foto, peta jalur beserta buffer 100 m, dan profil jalur: posisi setiap halte dan fasilitas dihitung dari titik awal.</p>
           </div>
           <div id="kartu-jalur" class="kartu-jalur"></div>
         </div>
@@ -98,7 +113,7 @@
           </div>
           <div class="table-scroll">
             <table class="data-table" id="tabel-akses">
-              <thead><tr><th>Titik</th><th>Kategori</th><th>Jalur terdekat</th><th class="num">Jarak</th><th>Status</th></tr></thead>
+              <thead><tr><th>Foto</th><th>Titik</th><th>Kategori</th><th>Jalur terdekat</th><th class="num">Jarak (Near)</th><th>Status</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
@@ -126,7 +141,7 @@
     <footer class="footer">
       <div class="wrap">
         <span>© 2026 LangkahKota · Proyek Sistem Informasi Geografis</span>
-        <span>Data: survei lapangan Kelompok 6 · PostGIS (Supabase) · OpenLayers</span>
+        <span>Data: survei lapangan Kelompok 7 · PostGIS (Supabase) · OpenLayers</span>
       </div>
     </footer>
 

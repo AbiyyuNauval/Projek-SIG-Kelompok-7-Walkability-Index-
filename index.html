@@ -125,13 +125,13 @@
                 <td>Jalur pedestrian</td>
                 <td>LineString</td>
                 <td>Lima jalur hasil perekaman track GPS, masing-masing mewakili satu kecamatan</td>
-                <td>Warna mengikuti kategori kelayakan; popup rute, panjang, waktu tempuh, dan foto</td>
+                <td>Warna mengikuti kategori kelayakan dengan animasi aliran; panel detail berisi foto, rute, panjang, dan profil jalur</td>
               </tr>
               <tr>
                 <td>Area pedestrian &amp; taman</td>
                 <td>Polygon</td>
                 <td>Taman dan ruang terbuka hijau publik</td>
-                <td>Warna isi menurut jenis area; popup luas, akses publik, dan jam akses</td>
+                <td>Warna isi menurut jenis area; panel detail berisi foto, luas, akses publik, dan jam akses</td>
               </tr>
             </tbody>
           </table>
@@ -144,32 +144,59 @@
           <div class="section-head">
             <span class="eyebrow">Analisis Spasial</span>
             <h2>Bagaimana keputusan diambil</h2>
-            <p>Studi kasus: <b>apakah jalur pedestrian di tiap kecamatan layak untuk menjangkau halte dan fasilitas penyeberangan?</b> Analisis dikerjakan di ArcGIS untuk laporan dan dihitung ulang dengan PostGIS di database web, dengan aturan yang sama.</p>
+            <p>Studi kasus: <b>apakah jalur pedestrian di tiap kecamatan layak untuk menjangkau halte dan fasilitas penyeberangan?</b> Analisis dikerjakan di ArcGIS untuk laporan dan dihitung ulang dengan PostGIS di database web, dengan aturan dan proyeksi yang sama, dalam tiga tahap berikut.</p>
           </div>
-          <div class="grid-3">
-            <div class="box method">
-              <div class="method-ico">▦</div>
+          <ol class="metode-alur">
+            <li class="box method">
+              <span class="langkah">1</span>
               <div>
-                <h3>A · Persebaran</h3>
-                <p>Pola sebaran halte dan fasilitas pedestrian (Average Nearest Neighbor) serta heatmap kepadatan titik.</p>
-                <div class="formula">ANN · heatmap(titik)</div>
+                <h3>Analisis persebaran</h3>
+                <p>Melihat pola sebaran halte dan fasilitas pedestrian dengan <b>Average Nearest Neighbor</b> (ArcGIS) dan heatmap kepadatan titik (web).</p>
+                <div class="formula">ANN(titik) · heatmap(titik)</div>
               </div>
+            </li>
+            <li class="box method">
+              <span class="langkah">2</span>
+              <div>
+                <h3>Analisis kedekatan</h3>
+                <p><b>Buffer</b> 100 m (FULL, ROUND, PLANAR) di sekitar setiap jalur, lalu <b>Near</b> untuk mengukur jarak setiap halte dan fasilitas ke jalur terdekat.</p>
+                <div class="formula">buffer(jalur, 100 m)<br />near(titik → jalur) = NEAR_DIST</div>
+              </div>
+            </li>
+            <li class="box method">
+              <span class="langkah">3</span>
+              <div>
+                <h3>Analisis aksesibilitas &amp; kelayakan</h3>
+                <p>Titik <b>terjangkau</b> bila NEAR_DIST ≤ 100 m. Setiap jalur lalu dikategorikan dari halte dan fasilitas penyeberangan di dalam buffer-nya.</p>
+                <ul class="rules">
+                  <li><i class="dot" style="--c: #16a34a"></i><span><b>Layak</b>: halte ≤ 20 m, atau halte + penyeberangan ≤ 100 m</span></li>
+                  <li><i class="dot" style="--c: #f59e0b"></i><span><b>Kurang layak</b>: hanya salah satunya</span></li>
+                  <li><i class="dot" style="--c: #dc2626"></i><span><b>Tidak layak</b>: tidak ada keduanya</span></li>
+                </ul>
+              </div>
+            </li>
+          </ol>
+          <p class="metode-catatan">Semua jarak, panjang, dan luas dihitung pada proyeksi UTM zona 47N (EPSG:32647), sama dengan layer yang dipakai di ArcGIS, sehingga angka di web identik dengan laporan.</p>
+        </div>
+      </section>
+
+      <!-- HASIL -->
+      <section class="section" id="hasil">
+        <div class="wrap">
+          <div class="section-head">
+            <span class="eyebrow">Hasil Analisis</span>
+            <h2>Ringkasan kelayakan lima jalur</h2>
+            <p>Dihitung langsung dari database setiap kali halaman dibuka.</p>
+          </div>
+          <div class="hasil-grid">
+            <div class="box">
+              <h3>Kategori jalur</h3>
+              <div id="hasil-jalur" class="hasil-jalur"><p class="muted">Memuat…</p></div>
             </div>
-            <div class="box method">
-              <div class="method-ico">◎</div>
-              <div>
-                <h3>B · Kedekatan</h3>
-                <p>Buffer 100 m di sekitar setiap jalur pedestrian, lalu Near untuk mengukur jarak tiap halte dan fasilitas ke jalur terdekat.</p>
-                <div class="formula">buffer(jalur, 100 m)<br />near(titik → jalur)</div>
-              </div>
-            </div>
-            <div class="box method">
-              <div class="method-ico">⌖</div>
-              <div>
-                <h3>D · Aksesibilitas</h3>
-                <p>Titik <b>terjangkau</b> bila ≤ 100 m dari jalur. Jalur <b>layak</b> bila ada halte ≤ 20 m, atau ada halte dan penyeberangan ≤ 100 m.</p>
-                <div class="formula">halte ≤ 20 m ∨ (halte ∧ penyeberangan ≤ 100 m) → Layak<br />salah satu saja → Kurang Layak<br />tidak ada → Tidak Layak</div>
-              </div>
+            <div class="box">
+              <h3>Keterjangkauan titik (≤ 100 m dari jalur)</h3>
+              <div id="hasil-akses" class="hasil-akses"><p class="muted">Memuat…</p></div>
+              <a class="btn btn-ghost kecil" href="./dashboard.html">Lihat Dashboard lengkap →</a>
             </div>
           </div>
         </div>
@@ -190,7 +217,7 @@
               <li>Buffer 100 m jalur: klik untuk melihat fasilitas di dalamnya</li>
               <li>Query radius: klik lokasi mana pun di peta</li>
               <li>Tabel kelayakan &amp; aksesibilitas, klik untuk zoom</li>
-              <li>Popup lengkap: foto, deskripsi, alamat, rute, waktu tempuh</li>
+              <li>Panel detail ala Google Maps: foto, alamat, rute, profil jalur</li>
               <li>Heatmap kepadatan fasilitas</li>
               <li>Legenda dinamis &amp; tiga pilihan basemap</li>
             </ul>
@@ -203,9 +230,8 @@
         <div class="wrap">
           <div class="section-head">
             <span class="eyebrow">Tim Penyusun</span>
-            <h2>Kelompok 6 · Sistem Informasi Geografis</h2>
+            <h2>Kelompok 7 · Sistem Informasi Geografis</h2>
           </div>
-          <!-- TODO: lengkapi nama & NIM anggota kelompok -->
           <div class="team">
             <div class="member"><div class="avatar">AN</div><div><b>Abiyyu Nauval Sugiarto</b><span>2455301002</span></div></div>
             <div class="member"><div class="avatar">BN</div><div><b>Benito Noel Simangunsong</b><span>2455301037</span></div></div>

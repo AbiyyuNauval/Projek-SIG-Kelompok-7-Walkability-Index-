@@ -20,7 +20,6 @@ import { Style, Fill, Stroke, Icon, Text, Circle as CircleStyle } from 'ol/style
 
 import {
   KATEGORI,
-  KATEGORI_PENYEBERANGAN,
   KELAYAKAN,
   AKSES,
   jenisArea,
@@ -30,7 +29,20 @@ import {
 } from './analysis.js';
 import { muatData, kelompokFoto, perKode } from './data.js';
 import { dataUriIkon, svgIkon } from './icons.js';
-import { esc, waktuTempuh, badge, IKON, htmlHero, pasangHero, barisInfo, tombolAksi, urlRute } from './ui.js';
+import {
+  esc,
+  waktuTempuh,
+  badge,
+  IKON,
+  htmlHero,
+  pasangHero,
+  barisInfo,
+  tombolAksi,
+  urlRute,
+  urlLokasi,
+  urlRuteJalur,
+  htmlProfil,
+} from './ui.js';
 
 /* ------------------------------------------------------------------ */
 /* State aplikasi                                                       */
@@ -45,6 +57,10 @@ const state = {
   foto: new Map(), // kode objek -> daftar foto
   kelayakan: new Map(), // kode jalur -> baris v_kelayakan_jalur
   akses: new Map(), // kode titik -> baris v_akses_titik
+  dalamBuffer: new Map(), // kode jalur -> semua titik di dalam buffer 100 m (v_titik_dalam_buffer)
+  bufferTitik: new Map(), // kode titik -> jalur yang buffer-nya memuat titik ini
+  mode: '2d', // '2d' (OpenLayers) atau '3d' (MapLibre)
+  rows: null, // baris mentah dari Supabase, dipakai tampilan 3D
 };
 
 const $ = (id) => document.getElementById(id);
@@ -91,6 +107,10 @@ const basemaps = {
 /* ------------------------------------------------------------------ */
 /* Style                                                                */
 /* ------------------------------------------------------------------ */
+// Animasi aliran pada jalur (dimatikan bila pengguna memilih "kurangi gerakan" di sistem operasinya)
+const animasiAktif = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let aliran = 0;
+
 const warnaKelayakan = (kode) => KELAYAKAN[state.kelayakan.get(kode)?.kategori]?.warna || '#64748B';
 const jalurTampil = (kode) => state.kelayakanAktif.has(state.kelayakan.get(kode)?.kategori);
 
@@ -126,6 +146,20 @@ function styleJalur(feature, resolution) {
     new Style({ stroke: new Stroke({ color: 'rgba(255,255,255,0.95)', width: 8, lineCap: 'round' }) }),
     new Style({ stroke: new Stroke({ color: warna, width: 4.5, lineCap: 'round', lineJoin: 'round' }) }),
   ];
+  // Animasi aliran: titik-titik putih bergerak dari titik awal ke titik akhir jalur
+  if (animasiAktif) {
+    gaya.push(
+      new Style({
+        stroke: new Stroke({
+          color: 'rgba(255,255,255,0.9)',
+          width: 2.2,
+          lineCap: 'round',
+          lineDash: [0.1, 16],
+          lineDashOffset: -aliran,
+        }),
+      }),
+    );
+  }
   if (resolution < 6) {
     gaya.push(
       new Style({
@@ -347,6 +381,7 @@ function tampilkanDetail(html, { coord, kunci, dariPanel = false }) {
 }
 
 function tutupDetail() {
+  peta3d?.sorot(null);
   detailEl.classList.remove('buka');
   detailEl.setAttribute('aria-hidden', 'true');
   document.body.classList.remove('detail-buka');
@@ -396,12 +431,30 @@ function daftarTitik(items, judulKosong = '') {
     .join('')}</ul>`;
 }
 
-/** Titik yang berada di dalam buffer 100 m jalur (jalur terdekatnya = jalur ini). */
+/**
+ * SEMUA titik yang berada di dalam buffer 100 m sebuah jalur (hasil ST_DWithin di PostGIS),
+ * termasuk titik yang jalur terdekatnya adalah jalur lain. Diurutkan dari yang paling dekat ke jalur.
+ */
 function titikDalamBuffer(kodeJalur) {
-  return [...state.akses.values()]
-    .filter((a) => a.jalur_terdekat === kodeJalur && a.status_akses === 'Terjangkau')
-    .sort((a, b) => a.jarak_ke_jalur_m - b.jarak_ke_jalur_m)
-    .map((a) => ({ kode: a.kode, nama: a.nama, kategori: a.kategori, jarak: a.jarak_ke_jalur_m }));
+  return (state.dalamBuffer.get(kodeJalur) || [])
+    .map((b) => ({ kode: b.kode, nama: b.nama, kategori: b.kategori, jarak: b.jarak_m, posisi_m: b.posisi_m }))
+    .sort((a, b) => a.jarak - b.jarak);
+}
+
+/** Profil jalur (posisi fasilitas dari titik awal) untuk panel detail. */
+function profilJalur(f) {
+  const kode = f.getId();
+  const titik = [...(state.dalamBuffer.get(kode) || [])].sort((a, b) => a.posisi_m - b.posisi_m);
+  return htmlProfil({
+    panjang: Number(f.get('panjang_m')),
+    titik,
+    awal: f.get('titik_awal'),
+    akhir: f.get('titik_akhir'),
+    warna: warnaKelayakan(kode),
+    kategori: KATEGORI,
+    ikon: svgIkon,
+    jarakFmt: formatJarak,
+  });
 }
 
 function htmlTitik(f) {
@@ -420,7 +473,8 @@ function htmlTitik(f) {
       kat === 'halte' && status ? badge(`Halte ${status}`, status === 'aktif' ? '#0E7C7B' : '#DC2626') : ''
     }</div>
     <div class="d-aksi">
-      ${tombolAksi({ ikon: IKON.rute, label: 'Rute', href: urlRute(ll), utama: true })}
+      ${tombolAksi({ ikon: IKON.rute, label: 'Rute jalan kaki', href: urlRute(ll), utama: true })}
+      ${tombolAksi({ ikon: IKON.pin, label: 'Google Maps', href: urlLokasi(ll) })}
       ${tombolAksi({ ikon: IKON.zoom, label: 'Perbesar', aksi: `zoom:${kode}` })}
       ${tombolAksi({ ikon: IKON.salin, label: 'Salin koordinat', aksi: `salin:${teksKoordinat(ll)}` })}
     </div>
@@ -429,13 +483,22 @@ function htmlTitik(f) {
       ${barisInfo(IKON.pin, esc(f.get('alamat')), 'Alamat')}
       ${kat === 'halte' ? barisInfo(IKON.status, esc(status), 'Status operasional') : ''}
       ${
-        a
+        (state.bufferTitik.get(kode) || []).length
           ? barisInfo(
               IKON.jalan,
-              `<a href="#" data-kode="${esc(a.jalur_terdekat)}">${esc(a.nama_jalur_terdekat)}</a> · ${formatJarak(a.jarak_ke_jalur_m)}`,
-              `Jalur terdekat · ${a.status_akses === 'Terjangkau' ? 'di dalam' : 'di luar'} buffer 100 m`,
+              state.bufferTitik
+                .get(kode)
+                .map((b) => `<a href="#" data-kode="${esc(b.jalur)}">${esc(state.kelayakan.get(b.jalur)?.nama || b.jalur)}</a> · ${formatJarak(b.jarak_m)}`)
+                .join('<br>'),
+              'Di dalam buffer 100 m jalur pedestrian',
             )
-          : ''
+          : a
+            ? barisInfo(
+                IKON.jalan,
+                `<a href="#" data-kode="${esc(a.jalur_terdekat)}">${esc(a.nama_jalur_terdekat)}</a> · ${formatJarak(a.jarak_ke_jalur_m)}`,
+                'Jalur terdekat · di luar buffer 100 m',
+              )
+            : ''
       }
       ${barisInfo(IKON.gunung, f.get('elevasi_m') != null ? `${formatAngka(f.get('elevasi_m'), 1)} m` : null, 'Elevasi')}
       ${barisInfo(IKON.globe, `${ll[1].toFixed(6)}, ${ll[0].toFixed(6)}`, 'Koordinat')}
@@ -448,11 +511,7 @@ function htmlJalur(f) {
   const k = state.kelayakan.get(kode) || {};
   const warna = warnaKelayakan(kode);
   const coords = f.getGeometry().getCoordinates();
-  const awal = toLonLat(coords[0]);
-  const dalam = titikDalamBuffer(kode);
-  const halte = dalam.filter((t) => t.kategori === 'halte');
-  const seberang = dalam.filter((t) => KATEGORI_PENYEBERANGAN.includes(t.kategori));
-  const lain = dalam.filter((t) => t.kategori !== 'halte' && !KATEGORI_PENYEBERANGAN.includes(t.kategori));
+  const lonlat = coords.map((c) => toLonLat(c));
   const garis = `<svg viewBox="0 0 60 60" width="56" height="56"><path d="M8 50 C 20 10, 40 50, 52 10" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"/></svg>`;
   let html = htmlHero(state.foto.get(kode), warna, garis);
   html += `<div class="d-body">
@@ -460,7 +519,8 @@ function htmlJalur(f) {
     <h2>${esc(f.get('nama'))}</h2>
     <p class="d-sub">${esc(kode)} · ${formatJarak(f.get('panjang_m'))} · ±${waktuTempuh(f.get('panjang_m'))} jalan kaki</p>
     <div class="d-aksi">
-      ${tombolAksi({ ikon: IKON.rute, label: 'Rute ke awal', href: urlRute(awal), utama: true })}
+      ${tombolAksi({ ikon: IKON.rute, label: 'Rute di Google Maps', href: urlRuteJalur(lonlat), utama: true })}
+      ${tombolAksi({ ikon: IKON.pin, label: 'Ke titik awal', href: urlRute(lonlat[0]) })}
       ${tombolAksi({ ikon: IKON.zoom, label: 'Perbesar', aksi: `zoom:${kode}` })}
       ${tombolAksi({ ikon: IKON.grafik, label: 'Dashboard', href: `./dashboard.html#${kode}` })}
     </div>
@@ -483,14 +543,12 @@ function htmlJalur(f) {
         : ''
     }
     ${f.get('deskripsi') ? `<p class="d-desc">${esc(f.get('deskripsi'))}</p>` : ''}
+    <section class="d-sec"><h3>Profil jalur</h3>${profilJalur(f)}</section>
     <ul class="d-info">
       ${barisInfo(IKON.pin, esc(f.get('alamat_lengkap')), 'Alamat')}
-      ${barisInfo(IKON.penggaris, `${formatJarak(f.get('panjang_m'))} (${coords.length} titik GPS)`, 'Panjang jalur')}
+      ${barisInfo(IKON.penggaris, `${formatAngka(f.get('panjang_m'), 1)} m · ${coords.length} titik GPS`, 'Panjang jalur (UTM 47N, sama dengan ArcGIS)')}
       ${barisInfo(IKON.jam, `±${waktuTempuh(f.get('panjang_m'))}`, 'Waktu tempuh jalan kaki (4,5 km/jam)')}
     </ul>
-    <section class="d-sec"><h3>Halte dalam buffer 100 m</h3>${daftarTitik(halte, 'Tidak ada halte dalam 100 m.')}</section>
-    <section class="d-sec"><h3>Fasilitas penyeberangan dalam buffer 100 m</h3>${daftarTitik(seberang, 'Tidak ada zebra cross / JPO dalam 100 m.')}</section>
-    ${lain.length ? `<section class="d-sec"><h3>Titik pengamatan lain</h3>${daftarTitik(lain)}</section>` : ''}
   </div>`;
   return html;
 }
@@ -507,7 +565,8 @@ function htmlArea(f) {
     <p class="d-sub">${esc(kode)} · ${formatAngka(f.get('luas_m2'))} m²</p>
     <div class="d-chips">${f.get('akses_publik') ? badge(`Akses publik: ${f.get('akses_publik')}`, f.get('akses_publik') === 'ya' ? '#16A34A' : '#B45309') : ''}</div>
     <div class="d-aksi">
-      ${tombolAksi({ ikon: IKON.rute, label: 'Rute', href: urlRute(ll), utama: true })}
+      ${tombolAksi({ ikon: IKON.rute, label: 'Rute jalan kaki', href: urlRute(ll), utama: true })}
+      ${tombolAksi({ ikon: IKON.pin, label: 'Google Maps', href: urlLokasi(ll) })}
       ${tombolAksi({ ikon: IKON.zoom, label: 'Perbesar', aksi: `zoom:${kode}` })}
       ${tombolAksi({ ikon: IKON.salin, label: 'Salin koordinat', aksi: `salin:${teksKoordinat(ll)}` })}
     </div>
@@ -564,7 +623,10 @@ function fokus(kode, { hanyaZoom = false, dariPanel = false } = {}) {
   sorot(f);
   if (!hanyaZoom) tampilkanDetail(t ? htmlTitik(f) : j ? htmlJalur(f) : htmlArea(f), { kunci: kode, dariPanel });
   requestAnimationFrame(() => {
-    if (t) pusatkan(t.getGeometry().getCoordinates(), Math.max(view.getZoom(), 17));
+    if (state.mode === '3d' && peta3d) {
+      peta3d.sorot(kode);
+      peta3d.terbang(kode, padding3d());
+    } else if (t) pusatkan(t.getGeometry().getCoordinates(), Math.max(view.getZoom(), 17));
     else view.fit(f.getGeometry().getExtent(), { padding: paddingPeta(), duration: 450, maxZoom: 17 });
   });
   if (diMobile()) document.body.classList.remove('panel-open');
@@ -621,6 +683,10 @@ map.on('pointermove', (evt) => {
 });
 
 function zoomSemua() {
+  if (state.mode === '3d' && peta3d) {
+    peta3d.semua(padding3d());
+    return;
+  }
   const ext = createEmpty();
   for (const s of [areaSource, bufferSource, titikSource]) if (s.getFeatures().length) extend(ext, s.getExtent());
   if (!isEmpty(ext)) map.getView().fit(ext, { padding: paddingPeta(), duration: 400, maxZoom: 17 });
@@ -646,6 +712,7 @@ const ikat = (id, layer) =>
   $(id).addEventListener('change', (e) => {
     layer.setVisible(e.target.checked);
     renderLegenda();
+    sinkron3d();
   });
 ikat('lyr-titik', titikLayer);
 ikat('lyr-jalur', jalurLayer);
@@ -704,6 +771,7 @@ function renderFilterKelayakan() {
         jalurLayer.changed();
         bufferLayer.changed();
         tutupDetail();
+        sinkron3d();
       }),
     );
 }
@@ -722,6 +790,7 @@ $('akses-filter').addEventListener('change', (e) => {
 });
 
 function filterBerubah() {
+  sinkron3d();
   titikLayer.changed();
   perbaruiHeatmap();
   tutupDetail();
@@ -751,6 +820,141 @@ $('btn-query').addEventListener('click', () => {
     tutupDetail();
   }
 });
+
+/* ------------------------------------------------------------------ */
+/* Mode 3D (MapLibre) — dimuat hanya saat tombol 3D pertama kali diklik  */
+/* ------------------------------------------------------------------ */
+let peta3d = null;
+const el3d = $('peta3d');
+
+/** Padding kamera 3D agar objek tidak tertutup panel detail. */
+function padding3d() {
+  const [kanan, bawah] = tutupanPanel();
+  return { top: 70, left: 50, right: 50 + kanan, bottom: 50 + bawah };
+}
+
+/** Terapkan filter & visibilitas layer 2D ke tampilan 3D. */
+function sinkron3d() {
+  if (!peta3d) return;
+  peta3d.filter({ kategori: state.kategoriAktif, akses: state.aksesFilter, kelayakan: state.kelayakanAktif });
+  peta3d.tampilLapis({
+    titik: titikLayer.getVisible(),
+    jalur: jalurLayer.getVisible(),
+    area: areaLayer.getVisible(),
+    buffer: bufferLayer.getVisible(),
+  });
+}
+
+/** Klik objek di peta 3D -> panel detail yang sama dengan 2D. */
+function klik3d(jenis, kode) {
+  if (!jenis) {
+    tutupDetail();
+    return;
+  }
+  if (jenis === 'buffer') {
+    const f = bufferSource.getFeatureById(kode);
+    peta3d.sorot(null);
+    if (f) tampilkanDetail(htmlBuffer(f), { kunci: `buffer:${kode}` });
+    return;
+  }
+  const f = (jenis === 'titik' ? titikSource : jenis === 'jalur' ? jalurSource : areaSource).getFeatureById(kode);
+  if (!f) return;
+  peta3d.sorot(kode);
+  tampilkanDetail(jenis === 'titik' ? htmlTitik(f) : jenis === 'jalur' ? htmlJalur(f) : htmlArea(f), { kunci: kode });
+}
+
+function setTombolMode(mode, sibuk = false) {
+  document.querySelectorAll('.mode-peta button').forEach((b) => {
+    const aktif = b.dataset.mode === mode;
+    b.classList.toggle('aktif', aktif);
+    b.setAttribute('aria-pressed', String(aktif));
+    b.disabled = sibuk;
+  });
+  const tombol3d = document.querySelector('.mode-peta [data-mode="3d"]');
+  tombol3d.textContent = sibuk ? 'Memuat…' : '3D';
+}
+
+/** Fitur yang hanya ada di 2D dinonaktifkan selama mode 3D. */
+function aturFitur2d(aktif) {
+  for (const id of ['btn-query', 'lyr-heat', 'lyr-heat-2', 'heat-radius', 'radius', 'basemap']) {
+    $(id).disabled = !aktif;
+    $(id).title = aktif ? '' : 'Hanya tersedia di tampilan 2D';
+  }
+  if (!aktif) {
+    if (state.queryMode) $('btn-query').click();
+    if (heatLayer.getVisible()) setHeat(false);
+  }
+}
+
+async function keMode(mode) {
+  if (mode === state.mode || !state.rows) return;
+  const view = map.getView();
+  if (mode === '3d') {
+    const kamera = { center: toLonLat(view.getCenter()), zoom: view.getZoom() - 1 };
+    try {
+      if (!peta3d) {
+        setTombolMode('2d', true);
+        el3d.hidden = false;
+        const { buatPeta3D } = await import('./peta3d.js');
+        peta3d = await buatPeta3D({
+          container: el3d,
+          kamera,
+          data: { ...state.rows, kelayakan: state.kelayakan, akses: state.akses },
+          warna: {
+            kategori: (k) => KATEGORI[k]?.warna || '#94A3B8',
+            kelayakan: warnaKelayakan,
+            area: jenisArea,
+          },
+          onKlik: klik3d,
+        });
+      } else {
+        el3d.hidden = false;
+        peta3d.pindahKe(kamera);
+      }
+    } catch (err) {
+      console.error(err);
+      el3d.hidden = true;
+      setTombolMode('2d');
+      tampilkanPesan('Tampilan 3D tidak dapat dimuat. Periksa koneksi internet (peta dasar 3D diambil dari OpenFreeMap).');
+      return;
+    }
+    state.mode = '3d';
+    document.body.classList.add('mode-3d');
+    $('map').style.visibility = 'hidden';
+    peta3d.ubahUkuran();
+    sinkron3d();
+    const kodeAktif = kunciAktif?.replace('buffer:', '');
+    if (kodeAktif) peta3d.sorot(kodeAktif);
+    aturFitur2d(false);
+  } else {
+    const k = peta3d.kamera();
+    state.mode = '2d';
+    document.body.classList.remove('mode-3d');
+    el3d.hidden = true;
+    $('map').style.visibility = '';
+    map.updateSize();
+    view.setRotation(0);
+    view.setCenter(fromLonLat(k.center));
+    view.setZoom(k.zoom + 1);
+    aturFitur2d(true);
+  }
+  setTombolMode(state.mode);
+  renderLegenda();
+}
+document.querySelectorAll('.mode-peta button').forEach((b) => b.addEventListener('click', () => keMode(b.dataset.mode)));
+
+/** Pesan singkat di atas peta. */
+function tampilkanPesan(teks) {
+  const el = $('query-hint');
+  el.textContent = teks;
+  el.hidden = false;
+  el.classList.add('pesan');
+  setTimeout(() => {
+    el.hidden = !state.queryMode;
+    el.classList.remove('pesan');
+    el.textContent = 'Mode query aktif · klik peta untuk mencari fasilitas dalam radius';
+  }, 6000);
+}
 
 /* ------------------------------------------------------------------ */
 /* Hasil & legenda                                                      */
@@ -805,7 +1009,7 @@ function renderLegenda() {
     for (const [k, m] of Object.entries(KATEGORI)) {
       html += `<div class="lg-row"><span class="lg-sym">${svgIkon(k, m.warna, 18)}</span>${esc(m.label)}</div>`;
     }
-    html += `<div class="lg-row"><span class="lg-sym" style="opacity:.55">${svgIkon('halte', KATEGORI.halte.warna, 14)}</span>Kecil &amp; pudar = belum terjangkau</div></div>`;
+    html += `<div class="lg-row"><span class="lg-sym" style="opacity:.55">${svgIkon('halte', KATEGORI.halte.warna, 14)}</span>${state.mode === '3d' ? 'Pilar pendek &amp; pudar' : 'Kecil &amp; pudar'} = belum terjangkau</div></div>`;
   }
   if (jalurLayer.getVisible()) {
     html += '<div class="lg-group"><small>Kelayakan jalur</small>';
@@ -841,9 +1045,16 @@ async function init() {
   if (diMobile()) $('legenda').classList.add('collapsed');
   try {
     const d = await muatData();
+    state.rows = d;
     state.foto = kelompokFoto(d.foto);
     state.kelayakan = perKode(d.kelayakan);
     state.akses = perKode(d.akses);
+    for (const b of d.dalamBuffer) {
+      if (!state.dalamBuffer.has(b.jalur)) state.dalamBuffer.set(b.jalur, []);
+      state.dalamBuffer.get(b.jalur).push(b);
+      if (!state.bufferTitik.has(b.kode)) state.bufferTitik.set(b.kode, []);
+      state.bufferTitik.get(b.kode).push(b);
+    }
 
     areaSource.addFeatures(keFitur(d.area));
     jalurSource.addFeatures(keFitur(d.jalur));
@@ -861,6 +1072,16 @@ async function init() {
     perbaruiHeatmap();
     zoomSemua();
     $('loading').remove();
+    if (animasiAktif) {
+      let lalu = performance.now();
+      const putar = (t) => {
+        aliran = (aliran + ((t - lalu) / 1000) * 14) % 16; // ±14 px per detik
+        lalu = t;
+        if (state.mode === '2d' && jalurLayer.getVisible() && !document.hidden) jalurLayer.changed();
+        requestAnimationFrame(putar);
+      };
+      requestAnimationFrame(putar);
+    }
 
     // Tautan langsung dari Dashboard, mis. peta.html?fokus=JLR-PKB atau ?fokus=HLT-08
     const target = new URLSearchParams(location.search).get('fokus');

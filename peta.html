@@ -85,8 +85,8 @@
           <section class="card">
             <h3>1 · Buffer 100 m jalur pedestrian</h3>
             <p class="hint">
-              Area jangkauan 100 m di kiri-kanan setiap jalur (dihitung PostGIS <code>ST_Buffer</code>). Klik area buffer di peta
-              untuk melihat halte dan fasilitas pedestrian di dalamnya.
+              Area jangkauan 100 m di kiri-kanan setiap jalur (FULL, ROUND, PLANAR di UTM 47N, sama dengan ArcGIS). Klik area
+              buffer di peta untuk melihat <b>semua</b> halte dan fasilitas pedestrian di dalamnya.
             </p>
           </section>
 
@@ -163,8 +163,13 @@
 
       <main class="map-wrap">
         <div id="map" class="map"></div>
+        <div id="peta3d" class="map map3d" hidden></div>
 
         <div class="map-tools">
+          <div class="mode-peta" role="group" aria-label="Mode tampilan peta">
+            <button type="button" data-mode="2d" class="aktif" aria-pressed="true">2D</button>
+            <button type="button" data-mode="3d" aria-pressed="false">3D</button>
+          </div>
           <button class="btn-chip" id="btn-fit" title="Zoom ke seluruh data">⤢ Semua data</button>
         </div>
 

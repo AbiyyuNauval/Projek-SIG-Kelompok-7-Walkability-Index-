@@ -150,6 +150,71 @@ export function tombolAksi({ ikon, label, href, aksi, utama = false }) {
     : `<button type="button" class="${kelas}" data-aksi="${esc(aksi)}">${isi}</button>`;
 }
 
-/** URL petunjuk arah Google Maps ke koordinat [lon, lat]. */
-export const urlRute = ([lon, lat]) =>
-  `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lon.toFixed(6)}`;
+const ll = ([lon, lat]) => `${lat.toFixed(6)},${lon.toFixed(6)}`;
+
+/** Google Maps: petunjuk arah jalan kaki dari lokasi pengguna ke koordinat [lon, lat]. */
+export const urlRute = (lonlat) =>
+  `https://www.google.com/maps/dir/?api=1&destination=${ll(lonlat)}&travelmode=walking`;
+
+/** Google Maps: tampilkan titik koordinat [lon, lat]. */
+export const urlLokasi = (lonlat) => `https://www.google.com/maps/search/?api=1&query=${ll(lonlat)}`;
+
+/**
+ * Google Maps: rute jalan kaki yang mengikuti jalur hasil survei — dari titik awal ke titik akhir
+ * melalui beberapa titik antara (maks. 8) yang diambil merata dari garis jalur.
+ * @param {number[][]} coords koordinat [lon, lat] jalur, berurutan
+ */
+export function urlRuteJalur(coords) {
+  const n = coords.length;
+  const antara = [];
+  const jumlah = Math.min(8, n - 2);
+  for (let i = 1; i <= jumlah; i++) antara.push(coords[Math.round((i * (n - 1)) / (jumlah + 1))]);
+  const wp = antara.length ? `&waypoints=${antara.map(ll).join('%7C')}` : '';
+  return `https://www.google.com/maps/dir/?api=1&origin=${ll(coords[0])}&destination=${ll(coords[n - 1])}${wp}&travelmode=walking`;
+}
+
+/**
+ * Profil jalur: garis lurus dari titik awal ke titik akhir dengan posisi setiap fasilitas
+ * di dalam buffer 100 m (posisi = jarak dari titik awal, hasil ST_LineLocatePoint).
+ * @param {{panjang:number, titik:{kode,nama,kategori,posisi_m,jarak_m}[], awal?:string, akhir?:string,
+ *          warna:string, kategori:Object, ikon:(kat,warna,size)=>string, jarakFmt:(m)=>string}} o
+ */
+export function htmlProfil(o) {
+  const { panjang, titik, warna, kategori, ikon, jarakFmt } = o;
+  const persen = (m) => Math.max(0, Math.min(100, (m / panjang) * 100));
+  const penanda = titik
+    .map(
+      (t, i) => `<button type="button" class="pf-titik ${t.kategori === 'halte' ? 'atas' : 'bawah'}" data-kode="${esc(t.kode)}"
+        style="left:${persen(t.posisi_m).toFixed(2)}%;--c:${kategori[t.kategori].warna}"
+        title="${esc(t.nama)} · ${jarakFmt(t.posisi_m)} dari awal · ${jarakFmt(t.jarak_m)} dari jalur">
+        <span class="pf-no">${i + 1}</span></button>`,
+    )
+    .join('');
+  const daftar = titik.length
+    ? `<ol class="pf-daftar">${titik
+        .map(
+          (t, i) => `<li><a href="#" data-kode="${esc(t.kode)}"><span class="pf-no" style="--c:${kategori[t.kategori].warna}">${i + 1}</span>
+            <span class="pf-ikon">${ikon(t.kategori, kategori[t.kategori].warna, 20)}</span>
+            <span class="pf-nama">${esc(t.nama)}<small>${esc(kategori[t.kategori].label)} · ${jarakFmt(t.jarak_m)} dari jalur</small></span>
+            <b>${jarakFmt(t.posisi_m)}<small>dari awal</small></b></a></li>`,
+        )
+        .join('')}</ol>`
+    : '<p class="pf-kosong">Belum ada halte atau fasilitas yang tercatat di sepanjang jalur ini.</p>';
+  return `<div class="profil" style="--c:${warna}">
+      <div class="pf-ujung"><span>${esc(o.awal || 'Titik awal')}</span><span>${esc(o.akhir || 'Titik akhir')}</span></div>
+      <div class="pf-trek"><i class="pf-garis"></i><i class="pf-a"></i><i class="pf-b"></i>${penanda}</div>
+      <div class="pf-skala"><span>0</span><span>${jarakFmt(panjang / 2)}</span><span>${jarakFmt(panjang)}</span></div>
+      <p class="pf-ket"><i class="atas"></i>halte di atas garis · <i class="bawah"></i>fasilitas lain di bawah · angka = urutan dari titik awal</p>
+      ${daftar}
+    </div>`;
+}
+
+/** Meter keterjangkauan: label, nilai n/total + persen, batang terisi. */
+export function htmlMeter(label, n, total, warna) {
+  const p = total ? (n / total) * 100 : 0;
+  const pt = String(Math.round(p * 100) / 100).replace('.', ',');
+  return `<div class="meter" style="--c:${warna}">
+      <div class="meter-atas"><span>${esc(label)}</span><b>${n}<small>/${total} · ${pt}%</small></b></div>
+      <div class="meter-trek" role="img" aria-label="${esc(label)}: ${n} dari ${total} terjangkau"><i style="width:${p.toFixed(2)}%"></i></div>
+    </div>`;
+}

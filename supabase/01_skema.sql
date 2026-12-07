@@ -1,4 +1,4 @@
--- 01_skema.sql — LangkahKota Pekanbaru (Kelompok 6)
+-- 01_skema.sql — LangkahKota Pekanbaru (Kelompok 7)
 -- Membuat tabel, indeks spasial, dan view.
 -- Syarat: ekstensi postgis sudah aktif (Database -> Extensions).
 -- Aman dijalankan ulang: tabel titik_fasilitas, jalur, area DIHAPUS lalu dibuat ulang.
