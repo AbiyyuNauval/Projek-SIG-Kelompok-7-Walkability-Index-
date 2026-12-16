@@ -34,6 +34,11 @@ async function isi() {
     hitungNaik(q('titik'), titik.length);
     hitungNaik(q('halte'), titik.filter((t) => t.kategori === 'halte').length);
     hitungNaik(q('penyeberangan'), titik.filter((t) => KATEGORI_PENYEBERANGAN.includes(t.kategori)).length);
+    // Rincian 30 titik: halte + penyeberangan + trotoar (trotoar bukan halte/penyeberangan)
+    const nHalte = titik.filter((t) => t.kategori === 'halte').length;
+    const nSebrang = titik.filter((t) => KATEGORI_PENYEBERANGAN.includes(t.kategori)).length;
+    const nTrotoar = titik.filter((t) => t.kategori === 'trotoar').length;
+    q('rincian').textContent = `${nHalte} halte · ${nSebrang} penyeberangan · ${nTrotoar} trotoar`;
     q('jalur').textContent = `${jalur.length} · ${formatJarak(panjang)}`;
 
     // Kategori jalur
